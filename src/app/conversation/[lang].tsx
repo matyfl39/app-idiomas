@@ -1,0 +1,252 @@
+import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MessageBubble } from "../../components/MessageBubble";
+import { isLanguageCode, LANGUAGES } from "../../lib/languages";
+import { useSettings } from "../../lib/SettingsContext";
+import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
+import { colors } from "../../lib/theme";
+import { askTutor, openingLine, TutorError, type ChatEntry } from "../../lib/tutor";
+
+let nextId = 0;
+const newId = () => `${Date.now()}-${nextId++}`;
+
+export default function ConversationScreen() {
+  const params = useLocalSearchParams<{ lang: string }>();
+  const lang = isLanguageCode(params.lang) ? params.lang : "en";
+  const info = LANGUAGES[lang];
+  const { settings, apiKey } = useSettings();
+  const level = settings.levels[lang];
+  const insets = useSafeAreaInsets();
+
+  const [entries, setEntries] = useState<ChatEntry[]>(() => {
+    const opening = openingLine(lang, level);
+    return [{ id: newId(), role: "tutor", text: opening.text, translation: opening.translation }];
+  });
+  const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const listRef = useRef<FlatList<ChatEntry>>(null);
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
+
+  const say = useCallback(
+    (text: string) => speak(text, info.locale, settings.speechRate),
+    [info.locale, settings.speechRate],
+  );
+
+  // Greet out loud when the conversation opens.
+  useEffect(() => {
+    if (settings.autoSpeak) say(entriesRef.current[0].text);
+    return () => stopSpeaking();
+    // Only on mount.
+  }, []);
+
+  const send = useCallback(
+    async (text: string, mode: "voice" | "text") => {
+      const trimmed = text.trim();
+      if (!trimmed || thinking) return;
+      if (!apiKey) {
+        setError("Primero agrega tu clave de Anthropic en Ajustes.");
+        return;
+      }
+      setError(null);
+      const history = entriesRef.current;
+      const userEntry: ChatEntry = { id: newId(), role: "user", text: trimmed, mode };
+      setEntries((prev) => [...prev, userEntry]);
+      setThinking(true);
+      try {
+        const turn = await askTutor({
+          apiKey,
+          model: settings.model,
+          language: lang,
+          level,
+          history,
+          userText: trimmed,
+          mode,
+        });
+        setEntries((prev) => [
+          ...prev.map((e) => (e.id === userEntry.id ? { ...e, correction: turn.correction } : e)),
+          { id: newId(), role: "tutor", text: turn.reply, translation: turn.reply_translation_es },
+        ]);
+        if (settings.autoSpeak) say(turn.reply);
+      } catch (e) {
+        // Drop the unanswered message so the history stays consistent.
+        setEntries((prev) => prev.filter((x) => x.id !== userEntry.id));
+        if (mode === "text") setDraft(trimmed);
+        setError(e instanceof TutorError ? e.message : "Algo salió mal. Inténtalo de nuevo.");
+      } finally {
+        setThinking(false);
+      }
+    },
+    [apiKey, lang, level, say, settings.autoSpeak, settings.model, thinking],
+  );
+
+  const voice = useVoiceInput(info.locale, (text) => send(text, "voice"));
+
+  useEffect(() => {
+    const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+    return () => clearTimeout(t);
+  }, [entries, thinking, voice.transcript]);
+
+  const onMicPress = () => {
+    if (voice.listening) voice.stop();
+    else voice.start();
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
+    >
+      <Stack.Screen options={{ title: `${info.flag} ${info.tutorName} · ${level}` }} />
+
+      <FlatList
+        ref={listRef}
+        style={styles.flex}
+        contentContainerStyle={styles.list}
+        data={entries}
+        keyExtractor={(e) => e.id}
+        renderItem={({ item }) => <MessageBubble entry={item} onSpeak={say} />}
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {voice.listening && (
+              <Text style={styles.live}>{voice.transcript || "Te escucho… habla ahora"}</Text>
+            )}
+            {thinking && (
+              <View style={styles.thinking}>
+                <ActivityIndicator color={colors.primary} />
+                <Text style={styles.muted}>{info.tutorName} está pensando…</Text>
+              </View>
+            )}
+          </View>
+        }
+      />
+
+      {(error || voice.error) && (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>{error ?? voice.error}</Text>
+          {!apiKey && (
+            <Link href="/settings" style={styles.errorLink}>
+              Ir a Ajustes
+            </Link>
+          )}
+        </View>
+      )}
+
+      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {voice.supported && (
+          <Pressable
+            accessibilityLabel={voice.listening ? "Terminar de hablar" : "Hablar"}
+            style={[styles.mic, voice.listening && styles.micActive, thinking && styles.disabled]}
+            disabled={thinking}
+            onPress={onMicPress}
+          >
+            <Text style={styles.micIcon}>{voice.listening ? "■" : "🎙️"}</Text>
+          </Pressable>
+        )}
+        <TextInput
+          style={styles.input}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder={`Escribe en ${info.name.toLowerCase()}…`}
+          multiline
+          editable={!voice.listening}
+        />
+        <Pressable
+          accessibilityLabel="Enviar"
+          style={[styles.send, (!draft.trim() || thinking) && styles.disabled]}
+          disabled={!draft.trim() || thinking}
+          onPress={() => {
+            const text = draft;
+            setDraft("");
+            send(text, "text");
+          }}
+        >
+          <Text style={styles.sendIcon}>➤</Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  list: { padding: 16, gap: 12 },
+  footer: { gap: 8 },
+  live: {
+    alignSelf: "flex-end",
+    color: colors.primary,
+    fontStyle: "italic",
+    fontSize: 16,
+    maxWidth: "85%",
+  },
+  thinking: { flexDirection: "row", gap: 8, alignItems: "center" },
+  muted: { color: colors.muted },
+  errorBox: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: "#FDECEC",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  errorText: { color: colors.danger, flex: 1 },
+  errorLink: { color: colors.primary, fontWeight: "600" },
+  composer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  mic: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  micActive: { backgroundColor: colors.danger },
+  micIcon: { fontSize: 24, color: "#fff" },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: colors.text,
+  },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sendIcon: { color: "#fff", fontSize: 18 },
+  disabled: { opacity: 0.4 },
+});

@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "Idiomas",
+    "slug": "app-idiomas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.matyfl39.appidiomas"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.matyfl39.appidiomas"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "appidiomas",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "La app usa el micrófono para escucharte practicar idiomas.",
+          "speechRecognitionPermission": "La app convierte tu voz en texto para conversar con tu tutor de idiomas."
+        }
+      ]
+    ]
+  }
+}
