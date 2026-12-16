@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { LANGUAGE_LIST, LEVELS } from "../lib/languages";
 import { useSettings } from "../lib/SettingsContext";
-import { MODELS, type ModelChoice } from "../lib/settings";
+import { DAILY_GOALS, MODELS, SPEECH_RATES, WEEKLY_DAYS, type ModelChoice } from "../lib/settings";
+import { VoicePicker } from "../components/VoicePicker";
 import { colors } from "../lib/theme";
-
-const RATES = [
-  { value: 0.7, label: "Lenta" },
-  { value: 0.9, label: "Normal" },
-  { value: 1.05, label: "Rápida" },
-];
 
 export default function SettingsScreen() {
   const { settings, apiKey, updateSettings, setApiKey } = useSettings();
@@ -59,6 +54,34 @@ export default function SettingsScreen() {
         ))}
       </Section>
 
+      <Section title="Mis metas">
+        <Text style={styles.help}>Meta diaria (para mantener la racha 🔥)</Text>
+        {DAILY_GOALS.map((g) => (
+          <Option
+            key={g.value}
+            selected={settings.dailyGoal === g.value}
+            title={`${g.label}: ${g.value} puntos`}
+            description={g.description}
+            onPress={() => updateSettings({ dailyGoal: g.value })}
+          />
+        ))}
+        <Text style={styles.help}>Días por semana que quiero practicar</Text>
+        <View style={styles.chips}>
+          {WEEKLY_DAYS.map((d) => {
+            const selected = settings.weeklyDays === d;
+            return (
+              <Pressable
+                key={d}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => updateSettings({ weeklyDays: d })}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{d} días</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Section>
+
       <Section title="Tu nivel">
         {LANGUAGE_LIST.map((lang) => (
           <View key={lang.code} style={styles.levelRow}>
@@ -87,9 +110,9 @@ export default function SettingsScreen() {
         <Text style={styles.help}>A1 principiante · A2 básico · B1 intermedio · B2 intermedio alto · C1 avanzado</Text>
       </Section>
 
-      <Section title="Voz del tutor">
+      <Section title="Velocidad de la voz">
         <View style={styles.chips}>
-          {RATES.map((r) => {
+          {SPEECH_RATES.map((r) => {
             const selected = Math.abs(settings.speechRate - r.value) < 0.01;
             return (
               <Pressable
@@ -106,6 +129,30 @@ export default function SettingsScreen() {
           <Text style={styles.switchLabel}>Leer respuestas en voz alta</Text>
           <Switch value={settings.autoSpeak} onValueChange={(v) => updateSettings({ autoSpeak: v })} />
         </View>
+      </Section>
+
+      <Section title="Si el micrófono no te entiende bien">
+        <Text style={styles.help}>
+          • La app usa el reconocimiento de voz de tu teléfono en el idioma que practicas. Si no está instalado, entiende
+          peor.
+        </Text>
+        <Text style={styles.help}>
+          {Platform.OS === "ios"
+            ? "• En iPhone: Ajustes → General → Teclado → Dictado activado, y agrega teclados en inglés, portugués e italiano."
+            : "• En Android: abre la app Google → tu foto → Configuración → Voz → Reconocimiento de voz sin conexión, y descarga inglés (EE. UU.), portugués (Brasil) e italiano."}
+        </Text>
+        <Text style={styles.help}>
+          • Habla con el teléfono a unos 20 cm, en un lugar sin ruido, y termina con ■ cuando acabes: la app sigue
+          escuchando aunque hagas pausas.
+        </Text>
+      </Section>
+
+      <Section title="Voz de cada tutor">
+        <VoicePicker
+          selected={settings.voices}
+          rate={settings.speechRate}
+          onChange={(lang, voiceId) => updateSettings({ voices: { ...settings.voices, [lang]: voiceId } })}
+        />
       </Section>
     </ScrollView>
   );

@@ -27,7 +27,27 @@ export interface Settings {
   speechRate: number;
   /** Read the tutor replies out loud automatically. */
   autoSpeak: boolean;
+  /** Chosen text-to-speech voice per language; null picks the best one automatically. */
+  voices: Record<LanguageCode, string | null>;
+  /** Points needed per day to keep the streak. */
+  dailyGoal: number;
+  /** Days per week the student wants to reach the daily goal. */
+  weeklyDays: number;
 }
+
+export const DAILY_GOALS = [
+  { value: 10, label: "Suave", description: "unos 5 minutos" },
+  { value: 20, label: "Normal", description: "unos 10 minutos" },
+  { value: 40, label: "Intenso", description: "unos 20 minutos" },
+];
+
+export const WEEKLY_DAYS = [3, 5, 7];
+
+export const SPEECH_RATES = [
+  { value: 0.8, label: "Lenta" },
+  { value: 1.0, label: "Normal" },
+  { value: 1.15, label: "Rápida" },
+];
 
 export const DEFAULT_SETTINGS: Settings = {
   model: "haiku",
@@ -36,8 +56,11 @@ export const DEFAULT_SETTINGS: Settings = {
     pt: LANGUAGES.pt.defaultLevel,
     it: LANGUAGES.it.defaultLevel,
   },
-  speechRate: 0.9,
+  speechRate: 1.0,
   autoSpeak: true,
+  voices: { en: null, pt: null, it: null },
+  dailyGoal: 20,
+  weeklyDays: 5,
 };
 
 export async function loadSettings(): Promise<Settings> {
@@ -45,11 +68,17 @@ export async function loadSettings(): Promise<Settings> {
   if (!raw) return DEFAULT_SETTINGS;
   try {
     const saved = JSON.parse(raw) as Partial<Settings>;
-    return {
+    const merged: Settings = {
       ...DEFAULT_SETTINGS,
       ...saved,
       levels: { ...DEFAULT_SETTINGS.levels, ...saved.levels },
+      voices: { ...DEFAULT_SETTINGS.voices, ...saved.voices },
     };
+    // Older versions used other speed values; snap to the closest current one.
+    if (!SPEECH_RATES.some((r) => r.value === merged.speechRate)) {
+      merged.speechRate = DEFAULT_SETTINGS.speechRate;
+    }
+    return merged;
   } catch {
     return DEFAULT_SETTINGS;
   }
