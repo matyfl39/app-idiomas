@@ -89,7 +89,8 @@ export default function ConversationScreen() {
       } catch (e) {
         // Drop the unanswered message so the history stays consistent.
         setEntries((prev) => prev.filter((x) => x.id !== userEntry.id));
-        if (mode === "text") setDraft(trimmed);
+        setDraft(trimmed);
+        setDraftFromVoice(mode === "voice");
         setError(e instanceof TutorError ? e.message : "Algo salió mal. Inténtalo de nuevo.");
       } finally {
         setThinking(false);
@@ -98,7 +99,15 @@ export default function ConversationScreen() {
     [apiKey, lang, level, say, settings.autoSpeak, settings.model, thinking],
   );
 
-  const voice = useVoiceInput(info.locale, (text) => send(text, "voice"));
+  // Whether the text in the box came from the microphone, so it is corrected as speech.
+  const [draftFromVoice, setDraftFromVoice] = useState(false);
+
+  // When the user stops talking, the transcript goes into the text box instead
+  // of being sent right away, so they can review or fix it before sending.
+  const voice = useVoiceInput(info.locale, (text) => {
+    setDraft((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+    setDraftFromVoice(true);
+  });
 
   useEffect(() => {
     const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
@@ -128,7 +137,7 @@ export default function ConversationScreen() {
         ListFooterComponent={
           <View style={styles.footer}>
             {voice.listening && (
-              <Text style={styles.live}>{voice.transcript || "Te escucho… habla ahora"}</Text>
+              <Text style={styles.live}>{voice.transcript || "Te escucho… toca ■ para terminar o ✕ para cancelar"}</Text>
             )}
             {thinking && (
               <View style={styles.thinking}>
@@ -180,22 +189,36 @@ export default function ConversationScreen() {
             <Text style={styles.micIcon}>{voice.listening ? "■" : "🎙️"}</Text>
           </Pressable>
         )}
+        {voice.listening && (
+          <Pressable accessibilityLabel="Cancelar grabación" style={styles.cancel} onPress={voice.cancel}>
+            <Text style={styles.cancelIcon}>✕</Text>
+          </Pressable>
+        )}
         <TextInput
           style={styles.input}
           value={draft}
-          onChangeText={setDraft}
-          placeholder={`Escribe en ${info.name.toLowerCase()}…`}
+          onChangeText={(t) => {
+            setDraft(t);
+            if (!t.trim()) setDraftFromVoice(false);
+          }}
+          placeholder={
+            voice.listening
+              ? "Toca ■ para terminar y revisar"
+              : `Escribe o toca 🎙️ en ${info.name.toLowerCase()}…`
+          }
           multiline
           editable={!voice.listening}
         />
         <Pressable
           accessibilityLabel="Enviar"
-          style={[styles.send, (!draft.trim() || thinking) && styles.disabled]}
-          disabled={!draft.trim() || thinking}
+          style={[styles.send, (!draft.trim() || thinking || voice.listening) && styles.disabled]}
+          disabled={!draft.trim() || thinking || voice.listening}
           onPress={() => {
             const text = draft;
+            const spoken = draftFromVoice || (!voice.supported && dictation);
             setDraft("");
-            send(text, !voice.supported && dictation ? "voice" : "text");
+            setDraftFromVoice(false);
+            send(text, spoken ? "voice" : "text");
           }}
         >
           <Text style={styles.sendIcon}>➤</Text>
@@ -250,6 +273,13 @@ const styles = StyleSheet.create({
   },
   micActive: { backgroundColor: colors.danger },
   micIcon: { fontSize: 24, color: "#fff" },
+  cancel: {
+    width: 44,
+    height: 56,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelIcon: { fontSize: 22, color: colors.muted, fontWeight: "700" },
   input: {
     flex: 1,
     minHeight: 44,
