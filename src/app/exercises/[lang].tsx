@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useAudioPlayer } from "expo-audio";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   generateExercises,
@@ -202,14 +203,20 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
     if (exercise.type !== "translate" || correct) say(exercise.correct_answer);
   };
 
-  const voice = useVoiceInput(locale, (text) => {
-    setAnswer(text);
-    check(text);
-  });
+  // Speaking: what was heard goes into the answer so the student can listen to
+  // their own attempt, record again, and only then check it.
+  const voice = useVoiceInput(locale, (text) => setAnswer(text), { record: true });
+  const recording = useAudioPlayer(voice.recordingUri ? { uri: voice.recordingUri } : null);
+
+  const retry = () => {
+    setAnswer("");
+    setChecked(null);
+    voice.start();
+  };
 
   const reorderText = picked.map((i) => tiles[i]).join(" ");
   const currentAnswer = exercise.type === "reorder" ? reorderText : answer;
-  const canCheck = !checked && currentAnswer.trim().length > 0;
+  const canCheck = !checked && !voice.listening && currentAnswer.trim().length > 0;
 
   return (
     <View style={styles.flex}>
@@ -291,15 +298,37 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
           (voice.supported ? (
             <View style={styles.speakBox}>
               <Pressable
-                style={[styles.mic, voice.listening && styles.micOn, !!checked && styles.disabled]}
-                disabled={!!checked}
-                onPress={() => (voice.listening ? voice.stop() : voice.start())}
+                style={[styles.mic, voice.listening && styles.micOn]}
+                onPress={() => (voice.listening ? voice.stop() : retry())}
               >
                 <Text style={styles.micIcon}>{voice.listening ? "■" : "🎙️"}</Text>
               </Pressable>
-              <Text style={styles.muted}>
-                {voice.listening ? voice.transcript || "Te escucho…" : answer || "Toca y lee la frase en voz alta"}
+              <Text style={answer && !voice.listening ? styles.heard : styles.muted}>
+                {voice.listening
+                  ? voice.transcript || "Te escucho… toca ■ cuando termines"
+                  : answer
+                    ? `Se entendió: “${answer}”`
+                    : "Toca y lee la frase en voz alta"}
               </Text>
+              {!voice.listening && answer !== "" && (
+                <View style={styles.speakActions}>
+                  {voice.recordingUri && (
+                    <Pressable
+                      style={styles.speakAction}
+                      onPress={() => {
+                        stopSpeaking();
+                        recording.seekTo(0);
+                        recording.play();
+                      }}
+                    >
+                      <Text style={styles.speakActionText}>▶️ Escuchar mi voz</Text>
+                    </Pressable>
+                  )}
+                  <Pressable style={styles.speakAction} onPress={retry}>
+                    <Text style={styles.speakActionText}>🔁 Repetir</Text>
+                  </Pressable>
+                </View>
+              )}
               {voice.error && <Text style={styles.error}>{voice.error}</Text>}
             </View>
           ) : (
@@ -323,6 +352,11 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
               </Pressable>
             )}
             <Text style={styles.explanation}>{exercise.explanation_es}</Text>
+            {!checked.correct && exercise.type === "speak" && voice.supported && (
+              <Pressable onPress={retry}>
+                <Text style={styles.link}>🔁 Intentar de nuevo</Text>
+              </Pressable>
+            )}
             {!checked.correct && exercise.type === "translate" && (
               <Pressable onPress={() => setChecked({ ...checked, correct: true })}>
                 <Text style={styles.link}>Mi respuesta también era correcta</Text>
@@ -430,6 +464,17 @@ const styles = StyleSheet.create({
   tileText: { fontSize: 16, color: colors.text },
   link: { color: colors.primary, fontWeight: "600" },
   speakBox: { alignItems: "center", gap: 10, paddingVertical: 10 },
+  heard: { color: colors.text, fontSize: 16, textAlign: "center" },
+  speakActions: { flexDirection: "row", gap: 10, flexWrap: "wrap", justifyContent: "center" },
+  speakAction: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.card,
+  },
+  speakActionText: { color: colors.primary, fontWeight: "600" },
   mic: {
     width: 76,
     height: 76,

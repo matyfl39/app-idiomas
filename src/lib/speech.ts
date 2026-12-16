@@ -25,6 +25,15 @@ const recognition = loadRecognition();
 
 export const voiceInputSupported = recognition !== null;
 
+/** Whether the phone can keep a recording of what was said (Android 13+ and iOS). */
+function canRecord(): boolean {
+  try {
+    return recognition?.supportsRecording() ?? false;
+  } catch {
+    return false;
+  }
+}
+
 /** Pitch used for every tutor voice. 1 is the voice's natural pitch. */
 const PITCH = 1.0;
 
@@ -91,6 +100,8 @@ export interface SpeechMeta {
   unclear: string[];
   /** Other ways the recognizer thought the phrase could have been said. */
   alternatives: string[];
+  /** Local recording of what was said, when recording was requested and the phone supports it. */
+  audioUri?: string;
 }
 
 const UNCLEAR_BELOW = 0.6;
@@ -101,6 +112,8 @@ export interface VoiceInput {
   /** What has been heard so far, updated live while speaking. */
   transcript: string;
   error: string | null;
+  /** Recording of the last attempt, when recording was requested and supported. */
+  recordingUri: string | null;
   start: () => Promise<void>;
   /** Stop listening; the final transcript arrives through onFinal. */
   stop: () => void;
@@ -115,7 +128,11 @@ export interface VoiceInput {
 export function useVoiceInput(
   locale: string,
   onFinal: (text: string, meta: SpeechMeta) => void,
+  options: { record?: boolean } = {},
 ): VoiceInput {
+  const record = !!options.record && canRecord();
+  const audioUriRef = useRef<string | null>(null);
+  const [recordingUri, setRecordingUri] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -169,6 +186,10 @@ export function useVoiceInput(
         if (event.error === "aborted" || event.error === "no-speech") return;
         setError(ERROR_MESSAGES[event.error] ?? "No pude entenderte. Inténtalo otra vez.");
       }),
+      recognition.addListener("audioend", (event: { uri: string | null }) => {
+        audioUriRef.current = event.uri;
+        if (event.uri) setRecordingUri(event.uri);
+      }),
       recognition.addListener("end", () => {
         setListening(false);
         const text = transcriptRef.current.trim();
@@ -181,6 +202,7 @@ export function useVoiceInput(
               : null,
             unclear: m.unclear.slice(0, 10),
             alternatives: m.alternatives.slice(0, 4),
+            audioUri: audioUriRef.current ?? undefined,
           });
         }
         transcriptRef.current = "";
@@ -204,6 +226,8 @@ export function useVoiceInput(
     committedRef.current = "";
     interimRef.current = "";
     metaRef.current = { confidences: [], unclear: [], alternatives: [] };
+    audioUriRef.current = null;
+    setRecordingUri(null);
     setTranscript("");
     setListening(true);
     recognition.start({
@@ -212,8 +236,9 @@ export function useVoiceInput(
       continuous: true,
       addsPunctuation: true,
       maxAlternatives: 3,
+      ...(record ? { recordingOptions: { persist: true } } : {}),
     });
-  }, [locale]);
+  }, [locale, record]);
 
   const stop = useCallback(() => {
     recognition?.stop();
@@ -229,6 +254,7 @@ export function useVoiceInput(
     listening,
     transcript,
     error,
+    recordingUri,
     start,
     stop,
     cancel,
