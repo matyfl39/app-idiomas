@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Speech from "expo-speech";
+import { resolveVoice } from "./voices";
 import type {
   ExpoSpeechRecognitionErrorEvent,
   ExpoSpeechRecognitionResultEvent,
@@ -24,12 +25,32 @@ const recognition = loadRecognition();
 
 export const voiceInputSupported = recognition !== null;
 
-/** Speak text out loud with the phone's voice in the given locale. */
-export function speak(text: string, locale: string, rate: number, onDone?: () => void): void {
+/** Pitch used for every tutor voice. 1 is the voice's natural pitch. */
+const PITCH = 1.0;
+
+let speakToken = 0;
+
+/**
+ * Speak text out loud in the given locale with the most natural voice the
+ * phone has (or the one chosen in Settings).
+ */
+export async function speak(
+  text: string,
+  locale: string,
+  rate: number,
+  voiceId?: string | null,
+  onDone?: () => void,
+): Promise<void> {
+  const token = ++speakToken;
   Speech.stop();
+  const voice = await resolveVoice(locale, voiceId);
+  // A newer speak() or stop came in while we were looking up the voice.
+  if (token !== speakToken) return;
   Speech.speak(text, {
     language: locale,
+    voice,
     rate,
+    pitch: PITCH,
     onDone,
     onStopped: onDone,
     onError: onDone,
@@ -37,6 +58,7 @@ export function speak(text: string, locale: string, rate: number, onDone?: () =>
 }
 
 export function stopSpeaking(): void {
+  speakToken++;
   Speech.stop();
 }
 

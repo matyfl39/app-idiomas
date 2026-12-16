@@ -2,14 +2,9 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { LANGUAGE_LIST, LEVELS } from "../lib/languages";
 import { useSettings } from "../lib/SettingsContext";
-import { MODELS, type ModelChoice } from "../lib/settings";
+import { MODELS, SPEECH_RATES, type ModelChoice } from "../lib/settings";
+import { VoicePicker } from "../components/VoicePicker";
 import { colors } from "../lib/theme";
-
-const RATES = [
-  { value: 0.7, label: "Lenta" },
-  { value: 0.9, label: "Normal" },
-  { value: 1.05, label: "Rápida" },
-];
 
 export default function SettingsScreen() {
   const { settings, apiKey, updateSettings, setApiKey } = useSettings();
@@ -87,9 +82,9 @@ export default function SettingsScreen() {
         <Text style={styles.help}>A1 principiante · A2 básico · B1 intermedio · B2 intermedio alto · C1 avanzado</Text>
       </Section>
 
-      <Section title="Voz del tutor">
+      <Section title="Velocidad de la voz">
         <View style={styles.chips}>
-          {RATES.map((r) => {
+          {SPEECH_RATES.map((r) => {
             const selected = Math.abs(settings.speechRate - r.value) < 0.01;
             return (
               <Pressable
@@ -106,6 +101,14 @@ export default function SettingsScreen() {
           <Text style={styles.switchLabel}>Leer respuestas en voz alta</Text>
           <Switch value={settings.autoSpeak} onValueChange={(v) => updateSettings({ autoSpeak: v })} />
         </View>
+      </Section>
+
+      <Section title="Voz de cada tutor">
+        <VoicePicker
+          selected={settings.voices}
+          rate={settings.speechRate}
+          onChange={(lang, voiceId) => updateSettings({ voices: { ...settings.voices, [lang]: voiceId } })}
+        />
       </Section>
     </ScrollView>
   );

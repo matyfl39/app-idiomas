@@ -45,8 +45,10 @@ export default function ConversationScreen() {
   entriesRef.current = entries;
 
   const say = useCallback(
-    (text: string) => speak(text, info.locale, settings.speechRate),
-    [info.locale, settings.speechRate],
+    (text: string) => {
+      speak(text, info.locale, settings.speechRate, settings.voices[lang]);
+    },
+    [info.locale, lang, settings.speechRate, settings.voices],
   );
 
   // Greet out loud when the conversation opens.
