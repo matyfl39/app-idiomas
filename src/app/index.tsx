@@ -31,9 +31,10 @@ export default function HomeScreen() {
 
       {!voiceInputSupported && (
         <View style={styles.warning}>
+          <Text style={styles.noticeTitle}>Modo Expo Go</Text>
           <Text style={styles.noticeText}>
-            Esta versión de la app no tiene micrófono (estás en Expo Go). Puedes practicar
-            escribiendo; para hablar instala la versión de desarrollo (ver README).
+            Para hablar, toca el micrófono 🎙️ de tu teclado y dicta tu frase. Pon el teclado en
+            el idioma que practicas para que te entienda bien.
           </Text>
         </View>
       )}

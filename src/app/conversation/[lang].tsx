@@ -35,6 +35,9 @@ export default function ConversationScreen() {
     return [{ id: newId(), role: "tutor", text: opening.text, translation: opening.translation }];
   });
   const [draft, setDraft] = useState("");
+  // In Expo Go there is no in-app microphone: the user dictates with the
+  // keyboard's mic instead. When this is on, messages are corrected as speech.
+  const [dictation, setDictation] = useState(true);
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatEntry>>(null);
@@ -135,6 +138,24 @@ export default function ConversationScreen() {
         }
       />
 
+      {!voice.supported && (
+        <View style={styles.dictationBar}>
+          <Pressable
+            style={[styles.dictationChip, dictation && styles.dictationChipOn]}
+            onPress={() => setDictation((v) => !v)}
+          >
+            <Text style={[styles.dictationChipText, dictation && styles.dictationChipTextOn]}>
+              {dictation ? "🎙️ Hablando (dictado del teclado)" : "✍️ Escribiendo"}
+            </Text>
+          </Pressable>
+          {dictation && (
+            <Text style={styles.dictationHint}>
+              Toca el 🎙️ del teclado, habla en {info.name.toLowerCase()} y envía.
+            </Text>
+          )}
+        </View>
+      )}
+
       {(error || voice.error) && (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error ?? voice.error}</Text>
@@ -172,7 +193,7 @@ export default function ConversationScreen() {
           onPress={() => {
             const text = draft;
             setDraft("");
-            send(text, "text");
+            send(text, !voice.supported && dictation ? "voice" : "text");
           }}
         >
           <Text style={styles.sendIcon}>➤</Text>
@@ -249,4 +270,18 @@ const styles = StyleSheet.create({
   },
   sendIcon: { color: "#fff", fontSize: 18 },
   disabled: { opacity: 0.4 },
+  dictationBar: { paddingHorizontal: 16, paddingBottom: 8, gap: 4 },
+  dictationChip: {
+    alignSelf: "flex-start",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  dictationChipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  dictationChipText: { color: colors.text, fontSize: 13, fontWeight: "600" },
+  dictationChipTextOn: { color: colors.primary },
+  dictationHint: { color: colors.muted, fontSize: 12 },
 });
