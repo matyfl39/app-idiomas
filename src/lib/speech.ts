@@ -70,6 +70,14 @@ const ERROR_MESSAGES: Partial<Record<ExpoSpeechRecognitionErrorEvent["error"], s
   "audio-capture": "No pude usar el micrófono.",
 };
 
+/** Join two recognized phrases, skipping the second if it only repeats the end of the first. */
+function joinPhrases(first: string, second: string): string {
+  if (!second) return first;
+  if (!first) return second;
+  if (first.toLowerCase().endsWith(second.toLowerCase())) return first;
+  return `${first} ${second}`;
+}
+
 export interface VoiceInput {
   supported: boolean;
   listening: boolean;
@@ -92,6 +100,8 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const transcriptRef = useRef("");
+  const committedRef = useRef("");
+  const interimRef = useRef("");
   const cancelledRef = useRef(false);
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
@@ -100,9 +110,21 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
     if (!recognition) return;
     const subs = [
       recognition.addListener("result", (event: ExpoSpeechRecognitionResultEvent) => {
-        const text = event.results[0]?.transcript ?? "";
-        transcriptRef.current = text;
-        setTranscript(text);
+        const text = (event.results[0]?.transcript ?? "").trim();
+        // In continuous mode Android reports each phrase separately: a final
+        // result closes a phrase and the next results start from empty. Keep
+        // the closed phrases and append the one still being spoken, so a long
+        // answer with pauses is not reduced to its last phrase. (iOS sends the
+        // whole text every time and only one final result, so this also works.)
+        if (event.isFinal) {
+          if (text) committedRef.current = joinPhrases(committedRef.current, text);
+          interimRef.current = "";
+        } else {
+          interimRef.current = text;
+        }
+        const full = joinPhrases(committedRef.current, interimRef.current);
+        transcriptRef.current = full;
+        setTranscript(full);
       }),
       recognition.addListener("error", (event: ExpoSpeechRecognitionErrorEvent) => {
         if (event.error === "aborted" || event.error === "no-speech") return;
@@ -130,6 +152,8 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
     }
     cancelledRef.current = false;
     transcriptRef.current = "";
+    committedRef.current = "";
+    interimRef.current = "";
     setTranscript("");
     setListening(true);
     recognition.start({
