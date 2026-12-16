@@ -14,6 +14,9 @@ turno te responde en ese idioma y te corrige la frase con explicaciones en espa�
 - **Corrección en cada frase**: ves la versión correcta, qué cambió y por qué (en español), y un consejo. Puedes
   escuchar la frase corregida.
 - **Traducción**: cada respuesta del tutor tiene un botón para verla en español.
+- **Ejercicios**: rondas de 8 ejercicios por tema (opción múltiple, completar, ordenar palabras, traducir y
+  pronunciar en voz alta), creados por Claude para tu nivel, con explicación de cada respuesta.
+- **Voz natural**: cada tutor usa la mejor voz instalada en el teléfono; en Ajustes puedes escuchar y elegir otra.
 - **Dos modelos de Claude** para elegir en Ajustes:
   - *Claude Haiku 5.5* (por defecto): rápido y muy barato.
   - *Claude Opus 5.5*: explicaciones de máxima calidad, más caro y algo más lento.
@@ -97,9 +100,12 @@ Estructura:
 src/app/                    pantallas (Expo Router)
   index.tsx                 elegir idioma
   conversation/[lang].tsx   conversación por voz y texto
+  exercises/[lang].tsx      ejercicios por tema
   settings.tsx              clave, modelo, nivel y voz
 src/components/MessageBubble.tsx   burbujas de chat y tarjeta de corrección
 src/lib/tutor.ts            llamada a Claude y prompt del tutor
+src/lib/exercises.ts        generación y corrección de ejercicios
+src/lib/voices.ts           elige la voz más natural del teléfono
 src/lib/speech.ts           micrófono y voz
 src/lib/languages.ts        idiomas, tutores y niveles
 src/lib/settings.ts         ajustes y clave guardada
@@ -108,6 +114,6 @@ src/lib/settings.ts         ajustes y clave guardada
 ## Próximas ideas
 
 - Guardar el historial de conversaciones y repasar los errores frecuentes.
-- Ejercicios de vocabulario con las palabras que fallaste.
+- Ejercicios con las palabras y errores de tus conversaciones.
 - Temas o situaciones guiadas (pedir en un restaurante, entrevista de trabajo…).
 - Conversación voz a voz en tiempo real (sin turnos) con un proveedor de audio en vivo.

@@ -18,6 +18,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ title: "Mis idiomas" }} />
         <Stack.Screen name="settings" options={{ title: "Ajustes" }} />
         <Stack.Screen name="conversation/[lang]" options={{ title: "Conversación" }} />
+        <Stack.Screen name="exercises/[lang]" options={{ title: "Ejercicios" }} />
       </Stack>
     </SettingsProvider>
   );

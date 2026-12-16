@@ -15,7 +15,7 @@ export default function HomeScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>¿Qué idioma practicamos hoy?</Text>
       <Text style={styles.subtitle}>
-        Conversa por voz con tu tutor. Te corrige cada frase y te explica en español.
+        Conversa por voz con tu tutor o haz ejercicios. Te corrige y te explica en español.
       </Text>
 
       {!apiKey && (
@@ -40,21 +40,32 @@ export default function HomeScreen() {
       )}
 
       {LANGUAGE_LIST.map((lang) => (
-        <Pressable
-          key={lang.code}
-          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-          onPress={() => router.push({ pathname: "/conversation/[lang]", params: { lang: lang.code } })}
-        >
-          <Text style={styles.flag}>{lang.flag}</Text>
-          <View style={styles.cardBody}>
-            <Text style={styles.cardTitle}>{lang.name}</Text>
-            <Text style={styles.cardMeta}>
-              Nivel {settings.levels[lang.code]} · {levelLabel(settings.levels[lang.code])} · con{" "}
-              {lang.tutorName}
-            </Text>
+        <View key={lang.code} style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.flag}>{lang.flag}</Text>
+            <View style={styles.cardBody}>
+              <Text style={styles.cardTitle}>{lang.name}</Text>
+              <Text style={styles.cardMeta}>
+                Nivel {settings.levels[lang.code]} · {levelLabel(settings.levels[lang.code])} · con{" "}
+                {lang.tutorName}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.chevron}>›</Text>
-        </Pressable>
+          <View style={styles.actions}>
+            <Pressable
+              style={({ pressed }) => [styles.action, styles.actionPrimary, pressed && styles.cardPressed]}
+              onPress={() => router.push({ pathname: "/conversation/[lang]", params: { lang: lang.code } })}
+            >
+              <Text style={styles.actionPrimaryText}>🗣️ Conversar</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.action, pressed && styles.cardPressed]}
+              onPress={() => router.push({ pathname: "/exercises/[lang]", params: { lang: lang.code } })}
+            >
+              <Text style={styles.actionText}>✏️ Ejercicios</Text>
+            </Pressable>
+          </View>
+        </View>
       ))}
 
       <Link href="/settings" asChild>
@@ -80,21 +91,31 @@ const styles = StyleSheet.create({
   noticeTitle: { fontWeight: "700", color: colors.primary },
   noticeText: { color: colors.text, fontSize: 14 },
   card: {
-    flexDirection: "row",
-    alignItems: "center",
     backgroundColor: colors.card,
     borderRadius: 16,
-    padding: 18,
+    padding: 16,
     gap: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
+  cardHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
+  actions: { flexDirection: "row", gap: 10 },
+  action: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  actionPrimary: { backgroundColor: colors.primary },
+  actionText: { color: colors.primary, fontWeight: "700" },
+  actionPrimaryText: { color: "#fff", fontWeight: "700" },
   cardPressed: { opacity: 0.7 },
   flag: { fontSize: 36 },
   cardBody: { flex: 1, gap: 2 },
   cardTitle: { fontSize: 19, fontWeight: "600", color: colors.text },
   cardMeta: { fontSize: 13, color: colors.muted },
-  chevron: { fontSize: 28, color: colors.muted },
   settingsButton: { alignSelf: "center", padding: 12, marginTop: 8 },
   settingsText: { color: colors.primary, fontWeight: "600" },
 });
