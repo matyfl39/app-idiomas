@@ -233,6 +233,15 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
     voice.start();
   };
 
+  // "Empezar de nuevo": wait until the cancelled attempt has fully ended, then listen again.
+  const [restartPending, setRestartPending] = useState(false);
+  useEffect(() => {
+    if (restartPending && !voice.listening) {
+      setRestartPending(false);
+      retry();
+    }
+  }, [restartPending, voice.listening]);
+
   const reorderText = picked.map((i) => tiles[i]).join(" ");
   const currentAnswer = exercise.type === "reorder" ? reorderText : answer;
   const canCheck = !checked && !voice.listening && currentAnswer.trim().length > 0;
@@ -329,6 +338,23 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
                     ? `Se entendió: “${answer}”`
                     : "Toca y lee la frase en voz alta"}
               </Text>
+              {voice.listening && (
+                <View style={styles.speakActions}>
+                  <Pressable style={styles.speakAction} onPress={voice.stop}>
+                    <Text style={styles.speakActionText}>■ Parar</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.speakAction}
+                    onPress={() => {
+                      // Throw away this attempt and listen again from the start.
+                      setRestartPending(true);
+                      voice.cancel();
+                    }}
+                  >
+                    <Text style={styles.speakActionText}>🔁 Empezar de nuevo</Text>
+                  </Pressable>
+                </View>
+              )}
               {!voice.listening && answer !== "" && (
                 <View style={styles.speakActions}>
                   {voice.recordingUri && (
