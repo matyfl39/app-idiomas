@@ -1,9 +1,8 @@
 import { Link, router, Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAware } from "../../components/KeyboardAware";
 import { MessageBubble } from "../../components/MessageBubble";
 import { isLanguageCode, LANGUAGES } from "../../lib/languages";
 import { useProgress } from "../../lib/ProgressContext";
@@ -19,6 +19,7 @@ import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput, type SpeechMeta } from "../../lib/speech";
 import { colors } from "../../lib/theme";
 import { setLastSession } from "../../lib/pronunciation";
+import { sentenceWords } from "../../lib/exercises";
 import { findScenario } from "../../lib/scenarios";
 import { askTutor, openingLine, START_MARKER, TutorError, type ChatEntry } from "../../lib/tutor";
 
@@ -145,24 +146,34 @@ export default function ConversationScreen() {
 
   // When the user stops talking, the transcript goes into the text box instead
   // of being sent right away, so they can review or fix it before sending.
+  const lastTutorWords = useMemo(() => {
+    const last = [...entries].reverse().find((e) => e.role === "tutor");
+    return last ? Array.from(new Set(sentenceWords(last.text))).filter((w) => w.length > 2) : [];
+  }, [entries]);
+
   // Recognizer clues for what is in the box, kept for the pronunciation report.
   const draftMetaRef = useRef<SpeechMeta | null>(null);
-  const voice = useVoiceInput(info.locale, (text, meta) => {
-    setDraft((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
-    setDraftFromVoice(true);
-    const prev = draftMetaRef.current;
-    draftMetaRef.current = prev
-      ? {
-          heard: `${prev.heard} ${meta.heard}`,
-          confidence:
-            prev.confidence !== null && meta.confidence !== null
-              ? (prev.confidence + meta.confidence) / 2
-              : (prev.confidence ?? meta.confidence),
-          unclear: [...prev.unclear, ...meta.unclear],
-          alternatives: [...prev.alternatives, ...meta.alternatives],
-        }
-      : meta;
-  });
+  const voice = useVoiceInput(
+    info.locale,
+    (text, meta) => {
+      setDraft((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      setDraftFromVoice(true);
+      const prev = draftMetaRef.current;
+      draftMetaRef.current = prev
+        ? {
+            heard: `${prev.heard} ${meta.heard}`,
+            confidence:
+              prev.confidence !== null && meta.confidence !== null
+                ? (prev.confidence + meta.confidence) / 2
+                : (prev.confidence ?? meta.confidence),
+            unclear: [...prev.unclear, ...meta.unclear],
+            alternatives: [...prev.alternatives, ...meta.alternatives],
+          }
+        : meta;
+    },
+    // Words from the tutor's last reply are the ones the student most likely repeats.
+    { hints: lastTutorWords },
+  );
 
   useEffect(() => {
     const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
@@ -184,11 +195,7 @@ export default function ConversationScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-    >
+    <KeyboardAware>
       <Stack.Screen
         options={{
           title: scenario ? `${scenario.emoji} ${scenario.title}` : `${info.flag} ${info.tutorName} · ${level}`,
@@ -322,7 +329,7 @@ export default function ConversationScreen() {
           <Text style={styles.sendIcon}>➤</Text>
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAware>
   );
 }
 

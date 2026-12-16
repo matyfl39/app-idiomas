@@ -105,6 +105,9 @@ export interface SpeechMeta {
 }
 
 const UNCLEAR_BELOW = 0.6;
+/** Safety limits for restarting recognition after pauses. */
+const MAX_RESTARTS = 30;
+const MAX_SESSION_MS = 3 * 60 * 1000;
 
 export interface VoiceInput {
   supported: boolean;
@@ -128,9 +131,15 @@ export interface VoiceInput {
 export function useVoiceInput(
   locale: string,
   onFinal: (text: string, meta: SpeechMeta) => void,
-  options: { record?: boolean } = {},
+  options: {
+    record?: boolean;
+    /** Words the student is likely to say (e.g. the sentence to read), to help the recognizer. */
+    hints?: string[];
+  } = {},
 ): VoiceInput {
   const record = !!options.record && canRecord();
+  const hintsRef = useRef<string[]>([]);
+  hintsRef.current = options.hints ?? [];
   const audioUriRef = useRef<string | null>(null);
   const [recordingUri, setRecordingUri] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -145,6 +154,13 @@ export function useVoiceInput(
     alternatives: [],
   });
   const cancelledRef = useRef(false);
+  const userStoppedRef = useRef(false);
+  const fatalRef = useRef(false);
+  const sessionRef = useRef<{
+    options: Parameters<NonNullable<typeof recognition>["start"]>[0];
+    restarts: number;
+    startedAt: number;
+  } | null>(null);
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
 
@@ -183,7 +199,9 @@ export function useVoiceInput(
         setTranscript(full);
       }),
       recognition.addListener("error", (event: ExpoSpeechRecognitionErrorEvent) => {
-        if (event.error === "aborted" || event.error === "no-speech") return;
+        // Silence or "didn't catch that" just ends a segment; we keep listening.
+        if (event.error === "aborted" || event.error === "no-speech" || event.error === "speech-timeout") return;
+        fatalRef.current = true;
         setError(ERROR_MESSAGES[event.error] ?? "No pude entenderte. Inténtalo otra vez.");
       }),
       recognition.addListener("audioend", (event: { uri: string | null }) => {
@@ -191,6 +209,31 @@ export function useVoiceInput(
         if (event.uri) setRecordingUri(event.uri);
       }),
       recognition.addListener("end", () => {
+        // Many Android phones end recognition after a short pause even in
+        // continuous mode. Until the user taps stop, start again and keep
+        // adding to what was already heard.
+        const s = sessionRef.current;
+        if (
+          s &&
+          !userStoppedRef.current &&
+          !cancelledRef.current &&
+          !fatalRef.current &&
+          s.restarts < MAX_RESTARTS &&
+          Date.now() - s.startedAt < MAX_SESSION_MS
+        ) {
+          s.restarts++;
+          if (interimRef.current) {
+            committedRef.current = joinPhrases(committedRef.current, interimRef.current);
+            interimRef.current = "";
+          }
+          try {
+            recognition.start(s.options);
+            return;
+          } catch {
+            // Fall through and finish normally.
+          }
+        }
+        sessionRef.current = null;
         setListening(false);
         const text = transcriptRef.current.trim();
         if (text && !cancelledRef.current) {
@@ -222,6 +265,8 @@ export function useVoiceInput(
       return;
     }
     cancelledRef.current = false;
+    userStoppedRef.current = false;
+    fatalRef.current = false;
     transcriptRef.current = "";
     committedRef.current = "";
     interimRef.current = "";
@@ -230,17 +275,22 @@ export function useVoiceInput(
     setRecordingUri(null);
     setTranscript("");
     setListening(true);
-    recognition.start({
+    const startOptions = {
       lang: locale,
       interimResults: true,
       continuous: true,
       addsPunctuation: true,
       maxAlternatives: 3,
+      ...(hintsRef.current.length ? { contextualStrings: hintsRef.current.slice(0, 100) } : {}),
       ...(record ? { recordingOptions: { persist: true } } : {}),
-    });
+    };
+    // A recording must stay one file, so recorded attempts are not restarted.
+    sessionRef.current = record ? null : { options: startOptions, restarts: 0, startedAt: Date.now() };
+    recognition.start(startOptions);
   }, [locale, record]);
 
   const stop = useCallback(() => {
+    userStoppedRef.current = true;
     recognition?.stop();
   }, []);
 

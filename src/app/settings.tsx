@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { LANGUAGE_LIST, LEVELS } from "../lib/languages";
 import { useSettings } from "../lib/SettingsContext";
 import { DAILY_GOALS, MODELS, SPEECH_RATES, WEEKLY_DAYS, type ModelChoice } from "../lib/settings";
@@ -129,6 +129,22 @@ export default function SettingsScreen() {
           <Text style={styles.switchLabel}>Leer respuestas en voz alta</Text>
           <Switch value={settings.autoSpeak} onValueChange={(v) => updateSettings({ autoSpeak: v })} />
         </View>
+      </Section>
+
+      <Section title="Si el micrófono no te entiende bien">
+        <Text style={styles.help}>
+          • La app usa el reconocimiento de voz de tu teléfono en el idioma que practicas. Si no está instalado, entiende
+          peor.
+        </Text>
+        <Text style={styles.help}>
+          {Platform.OS === "ios"
+            ? "• En iPhone: Ajustes → General → Teclado → Dictado activado, y agrega teclados en inglés, portugués e italiano."
+            : "• En Android: abre la app Google → tu foto → Configuración → Voz → Reconocimiento de voz sin conexión, y descarga inglés (EE. UU.), portugués (Brasil) e italiano."}
+        </Text>
+        <Text style={styles.help}>
+          • Habla con el teléfono a unos 20 cm, en un lugar sin ruido, y termina con ■ cuando acabes: la app sigue
+          escuchando aunque hagas pausas.
+        </Text>
       </Section>
 
       <Section title="Voz de cada tutor">

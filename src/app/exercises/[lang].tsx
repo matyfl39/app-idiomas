@@ -2,7 +2,6 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 import { useAudioPlayer } from "expo-audio";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAware } from "../../components/KeyboardAware";
 import {
   generateExercises,
   isCorrect,
@@ -169,11 +169,7 @@ export default function ExercisesScreen() {
   // 2. One exercise at a time.
   const exercise = set.exercises[index];
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-    >
+    <KeyboardAware>
       <Stack.Screen options={{ title }} />
       <View style={styles.progressTrack}>
         <View style={[styles.progressFill, { width: `${(index / set.exercises.length) * 100}%` }]} />
@@ -190,7 +186,7 @@ export default function ExercisesScreen() {
           setIndex((i) => i + 1);
         }}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAware>
   );
 }
 
@@ -225,7 +221,10 @@ function ExerciseCard({ exercise, locale, say, bottomInset, onDone }: CardProps)
 
   // Speaking: what was heard goes into the answer so the student can listen to
   // their own attempt, record again, and only then check it.
-  const voice = useVoiceInput(locale, (text) => setAnswer(text), { record: true });
+  const voice = useVoiceInput(locale, (text) => setAnswer(text), {
+    record: true,
+    hints: exercise.type === "speak" ? [exercise.correct_answer, ...sentenceWords(exercise.correct_answer)] : [],
+  });
   const recording = useAudioPlayer(voice.recordingUri ? { uri: voice.recordingUri } : null);
 
   const retry = () => {

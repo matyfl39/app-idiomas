@@ -154,9 +154,13 @@ export default function ReportScreen() {
 
 function WordCard({ word, locale, say }: { word: Word; locale: string; say: (t: string) => void }) {
   const [result, setResult] = useState<{ ok: boolean; heard: string } | null>(null);
-  const voice = useVoiceInput(locale, (text) => {
-    setResult({ ok: speakScore(word.practice_sentence, text) >= 0.8, heard: text });
-  });
+  const voice = useVoiceInput(
+    locale,
+    (text) => {
+      setResult({ ok: speakScore(word.practice_sentence, text) >= 0.8, heard: text });
+    },
+    { hints: [word.practice_sentence, word.word] },
+  );
 
   return (
     <View style={styles.card}>
