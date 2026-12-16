@@ -60,6 +60,12 @@ export default function HomeScreen() {
             </Pressable>
             <Pressable
               style={({ pressed }) => [styles.action, pressed && styles.cardPressed]}
+              onPress={() => router.push({ pathname: "/scenarios/[lang]", params: { lang: lang.code } })}
+            >
+              <Text style={styles.actionText}>🎭 Situaciones</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.action, pressed && styles.cardPressed]}
               onPress={() => router.push({ pathname: "/exercises/[lang]", params: { lang: lang.code } })}
             >
               <Text style={styles.actionText}>✏️ Ejercicios</Text>
@@ -99,18 +105,19 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
-  actions: { flexDirection: "row", gap: 10 },
+  actions: { flexDirection: "row", gap: 8 },
   action: {
     flex: 1,
     borderRadius: 12,
     paddingVertical: 12,
+    paddingHorizontal: 4,
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.primary,
   },
   actionPrimary: { backgroundColor: colors.primary },
-  actionText: { color: colors.primary, fontWeight: "700" },
-  actionPrimaryText: { color: "#fff", fontWeight: "700" },
+  actionText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
+  actionPrimaryText: { color: "#fff", fontWeight: "700", fontSize: 13 },
   cardPressed: { opacity: 0.7 },
   flag: { fontSize: 36 },
   cardBody: { flex: 1, gap: 2 },

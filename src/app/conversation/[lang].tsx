@@ -17,20 +17,24 @@ import { isLanguageCode, LANGUAGES } from "../../lib/languages";
 import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
 import { colors } from "../../lib/theme";
-import { askTutor, openingLine, TutorError, type ChatEntry } from "../../lib/tutor";
+import { findScenario } from "../../lib/scenarios";
+import { askTutor, openingLine, START_MARKER, TutorError, type ChatEntry } from "../../lib/tutor";
 
 let nextId = 0;
 const newId = () => `${Date.now()}-${nextId++}`;
 
 export default function ConversationScreen() {
-  const params = useLocalSearchParams<{ lang: string }>();
+  const params = useLocalSearchParams<{ lang: string; scenario?: string }>();
   const lang = isLanguageCode(params.lang) ? params.lang : "en";
+  const scenario = findScenario(params.scenario);
   const info = LANGUAGES[lang];
   const { settings, apiKey } = useSettings();
   const level = settings.levels[lang];
   const insets = useSafeAreaInsets();
 
   const [entries, setEntries] = useState<ChatEntry[]>(() => {
+    // Role-plays are opened by the tutor in character (see the effect below).
+    if (scenario) return [];
     const opening = openingLine(lang, level);
     return [{ id: newId(), role: "tutor", text: opening.text, translation: opening.translation }];
   });
@@ -38,7 +42,8 @@ export default function ConversationScreen() {
   // In Expo Go there is no in-app microphone: the user dictates with the
   // keyboard's mic instead. When this is on, messages are corrected as speech.
   const [dictation, setDictation] = useState(true);
-  const [thinking, setThinking] = useState(false);
+  const [thinking, setThinking] = useState(!!scenario);
+  const [showGoals, setShowGoals] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatEntry>>(null);
   const entriesRef = useRef(entries);
@@ -51,9 +56,39 @@ export default function ConversationScreen() {
     [info.locale, lang, settings.speechRate, settings.voices],
   );
 
-  // Greet out loud when the conversation opens.
+  const openScenario = useCallback(async () => {
+    if (!scenario) return;
+    if (!apiKey) {
+      setThinking(false);
+      setError("Primero agrega tu clave de Anthropic en Ajustes.");
+      return;
+    }
+    setError(null);
+    setThinking(true);
+    try {
+      const turn = await askTutor({
+        apiKey,
+        model: settings.model,
+        language: lang,
+        level,
+        history: [],
+        userText: START_MARKER,
+        mode: "text",
+        scenario,
+      });
+      setEntries([{ id: newId(), role: "tutor", text: turn.reply, translation: turn.reply_translation_es }]);
+      if (settings.autoSpeak) say(turn.reply);
+    } catch (e) {
+      setError(e instanceof TutorError ? e.message : "No se pudo empezar la situación. Inténtalo de nuevo.");
+    } finally {
+      setThinking(false);
+    }
+  }, [apiKey, lang, level, say, scenario, settings.autoSpeak, settings.model]);
+
+  // Greet out loud when the conversation opens (or let the tutor open the role-play).
   useEffect(() => {
-    if (settings.autoSpeak) say(entriesRef.current[0].text);
+    if (scenario) openScenario();
+    else if (settings.autoSpeak) say(entriesRef.current[0].text);
     return () => stopSpeaking();
     // Only on mount.
   }, []);
@@ -80,6 +115,7 @@ export default function ConversationScreen() {
           history,
           userText: trimmed,
           mode,
+          scenario,
         });
         setEntries((prev) => [
           ...prev.map((e) => (e.id === userEntry.id ? { ...e, correction: turn.correction } : e)),
@@ -96,7 +132,7 @@ export default function ConversationScreen() {
         setThinking(false);
       }
     },
-    [apiKey, lang, level, say, settings.autoSpeak, settings.model, thinking],
+    [apiKey, lang, level, say, scenario, settings.autoSpeak, settings.model, thinking],
   );
 
   // Whether the text in the box came from the microphone, so it is corrected as speech.
@@ -125,7 +161,25 @@ export default function ConversationScreen() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
     >
-      <Stack.Screen options={{ title: `${info.flag} ${info.tutorName} · ${level}` }} />
+      <Stack.Screen
+        options={{
+          title: scenario ? `${scenario.emoji} ${scenario.title}` : `${info.flag} ${info.tutorName} · ${level}`,
+        }}
+      />
+
+      {scenario && (
+        <Pressable style={styles.goals} onPress={() => setShowGoals((v) => !v)}>
+          <Text style={styles.goalsTitle}>
+            🎯 Tus objetivos {showGoals ? "▲" : "▼"}
+          </Text>
+          {showGoals &&
+            scenario.goals.map((g, i) => (
+              <Text key={i} style={styles.goalItem}>
+                {i + 1}. {g}
+              </Text>
+            ))}
+        </Pressable>
+      )}
 
       <FlatList
         ref={listRef}
@@ -170,6 +224,11 @@ export default function ConversationScreen() {
       {(error || voice.error) && (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error ?? voice.error}</Text>
+          {scenario && entries.length === 0 && apiKey && (
+            <Pressable onPress={openScenario}>
+              <Text style={styles.errorLink}>Reintentar</Text>
+            </Pressable>
+          )}
           {!apiKey && (
             <Link href="/settings" style={styles.errorLink}>
               Ir a Ajustes
@@ -302,6 +361,16 @@ const styles = StyleSheet.create({
   },
   sendIcon: { color: "#fff", fontSize: 18 },
   disabled: { opacity: 0.4 },
+  goals: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    gap: 4,
+  },
+  goalsTitle: { fontWeight: "700", color: colors.primary },
+  goalItem: { color: colors.text, fontSize: 14 },
   dictationBar: { paddingHorizontal: 16, paddingBottom: 8, gap: 4 },
   dictationChip: {
     alignSelf: "flex-start",
