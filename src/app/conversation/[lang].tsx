@@ -1,4 +1,4 @@
-import { Link, Stack, useLocalSearchParams } from "expo-router";
+import { Link, router, Stack, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,8 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessageBubble } from "../../components/MessageBubble";
 import { isLanguageCode, LANGUAGES } from "../../lib/languages";
 import { useSettings } from "../../lib/SettingsContext";
-import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
+import { speak, stopSpeaking, useVoiceInput, type SpeechMeta } from "../../lib/speech";
 import { colors } from "../../lib/theme";
+import { setLastSession } from "../../lib/pronunciation";
 import { findScenario } from "../../lib/scenarios";
 import { askTutor, openingLine, START_MARKER, TutorError, type ChatEntry } from "../../lib/tutor";
 
@@ -94,7 +95,7 @@ export default function ConversationScreen() {
   }, []);
 
   const send = useCallback(
-    async (text: string, mode: "voice" | "text") => {
+    async (text: string, mode: "voice" | "text", speechMeta?: SpeechMeta) => {
       const trimmed = text.trim();
       if (!trimmed || thinking) return;
       if (!apiKey) {
@@ -103,7 +104,7 @@ export default function ConversationScreen() {
       }
       setError(null);
       const history = entriesRef.current;
-      const userEntry: ChatEntry = { id: newId(), role: "user", text: trimmed, mode };
+      const userEntry: ChatEntry = { id: newId(), role: "user", text: trimmed, mode, speech: speechMeta };
       setEntries((prev) => [...prev, userEntry]);
       setThinking(true);
       try {
@@ -127,6 +128,7 @@ export default function ConversationScreen() {
         setEntries((prev) => prev.filter((x) => x.id !== userEntry.id));
         setDraft(trimmed);
         setDraftFromVoice(mode === "voice");
+        draftMetaRef.current = speechMeta ?? null;
         setError(e instanceof TutorError ? e.message : "Algo salió mal. Inténtalo de nuevo.");
       } finally {
         setThinking(false);
@@ -140,15 +142,37 @@ export default function ConversationScreen() {
 
   // When the user stops talking, the transcript goes into the text box instead
   // of being sent right away, so they can review or fix it before sending.
-  const voice = useVoiceInput(info.locale, (text) => {
+  // Recognizer clues for what is in the box, kept for the pronunciation report.
+  const draftMetaRef = useRef<SpeechMeta | null>(null);
+  const voice = useVoiceInput(info.locale, (text, meta) => {
     setDraft((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
     setDraftFromVoice(true);
+    const prev = draftMetaRef.current;
+    draftMetaRef.current = prev
+      ? {
+          heard: `${prev.heard} ${meta.heard}`,
+          confidence:
+            prev.confidence !== null && meta.confidence !== null
+              ? (prev.confidence + meta.confidence) / 2
+              : (prev.confidence ?? meta.confidence),
+          unclear: [...prev.unclear, ...meta.unclear],
+          alternatives: [...prev.alternatives, ...meta.alternatives],
+        }
+      : meta;
   });
 
   useEffect(() => {
     const t = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
     return () => clearTimeout(t);
   }, [entries, thinking, voice.transcript]);
+
+  /** End the conversation and open the pronunciation report. */
+  const finish = () => {
+    voice.cancel();
+    stopSpeaking();
+    setLastSession(lang, entriesRef.current);
+    router.replace({ pathname: "/report/[lang]", params: { lang } });
+  };
 
   const onMicPress = () => {
     if (voice.listening) voice.stop();
@@ -164,6 +188,12 @@ export default function ConversationScreen() {
       <Stack.Screen
         options={{
           title: scenario ? `${scenario.emoji} ${scenario.title}` : `${info.flag} ${info.tutorName} · ${level}`,
+          headerRight: () =>
+            entries.some((e) => e.role === "user") ? (
+              <Pressable onPress={finish} hitSlop={10}>
+                <Text style={styles.finish}>Terminar</Text>
+              </Pressable>
+            ) : null,
         }}
       />
 
@@ -258,7 +288,10 @@ export default function ConversationScreen() {
           value={draft}
           onChangeText={(t) => {
             setDraft(t);
-            if (!t.trim()) setDraftFromVoice(false);
+            if (!t.trim()) {
+              setDraftFromVoice(false);
+              draftMetaRef.current = null;
+            }
           }}
           placeholder={
             voice.listening
@@ -275,9 +308,11 @@ export default function ConversationScreen() {
           onPress={() => {
             const text = draft;
             const spoken = draftFromVoice || (!voice.supported && dictation);
+            const meta = draftFromVoice ? (draftMetaRef.current ?? undefined) : undefined;
             setDraft("");
             setDraftFromVoice(false);
-            send(text, spoken ? "voice" : "text");
+            draftMetaRef.current = null;
+            send(text, spoken ? "voice" : "text", meta);
           }}
         >
           <Text style={styles.sendIcon}>➤</Text>
@@ -361,6 +396,7 @@ const styles = StyleSheet.create({
   },
   sendIcon: { color: "#fff", fontSize: 18 },
   disabled: { opacity: 0.4 },
+  finish: { color: colors.primary, fontWeight: "700", fontSize: 16 },
   goals: {
     marginHorizontal: 16,
     marginTop: 4,

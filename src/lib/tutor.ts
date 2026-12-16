@@ -4,6 +4,7 @@ import { z } from "zod";
 import { LANGUAGES, levelLabel, type LanguageCode, type Level } from "./languages";
 import { MODELS, type ModelChoice } from "./settings";
 import type { Scenario } from "./scenarios";
+import type { SpeechMeta } from "./speech";
 
 /** What the tutor sends back on every turn. */
 const TutorTurnSchema = z.object({
@@ -35,6 +36,8 @@ export interface ChatEntry {
   translation?: string;
   /** Whether the user spoke (voice) or typed (writing practice). */
   mode?: "voice" | "text";
+  /** Only on spoken user entries: recognizer clues for the pronunciation report. */
+  speech?: SpeechMeta;
 }
 
 export interface TutorRequest {

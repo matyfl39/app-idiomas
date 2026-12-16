@@ -78,6 +78,23 @@ function joinPhrases(first: string, second: string): string {
   return `${first} ${second}`;
 }
 
+/**
+ * Clues about how clearly the student spoke, taken from the speech recognizer.
+ * Used for the pronunciation report: we never get the audio itself.
+ */
+export interface SpeechMeta {
+  /** Exactly what the recognizer understood. */
+  heard: string;
+  /** Average recognizer confidence from 0 to 1, or null when the phone doesn't report it. */
+  confidence: number | null;
+  /** Words or short fragments the recognizer was unsure about. */
+  unclear: string[];
+  /** Other ways the recognizer thought the phrase could have been said. */
+  alternatives: string[];
+}
+
+const UNCLEAR_BELOW = 0.6;
+
 export interface VoiceInput {
   supported: boolean;
   listening: boolean;
@@ -95,13 +112,21 @@ export interface VoiceInput {
  * mic button and stop() when they release it (or tap again). When recognition
  * ends with some text, onFinal receives it.
  */
-export function useVoiceInput(locale: string, onFinal: (text: string) => void): VoiceInput {
+export function useVoiceInput(
+  locale: string,
+  onFinal: (text: string, meta: SpeechMeta) => void,
+): VoiceInput {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
   const transcriptRef = useRef("");
   const committedRef = useRef("");
   const interimRef = useRef("");
+  const metaRef = useRef<{ confidences: number[]; unclear: string[]; alternatives: string[] }>({
+    confidences: [],
+    unclear: [],
+    alternatives: [],
+  });
   const cancelledRef = useRef(false);
   const onFinalRef = useRef(onFinal);
   onFinalRef.current = onFinal;
@@ -118,6 +143,20 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
         // whole text every time and only one final result, so this also works.)
         if (event.isFinal) {
           if (text) committedRef.current = joinPhrases(committedRef.current, text);
+          const best = event.results[0];
+          if (best) {
+            const meta = metaRef.current;
+            if (best.confidence > 0) meta.confidences.push(best.confidence);
+            for (const seg of best.segments ?? []) {
+              if (seg.confidence >= 0 && seg.confidence < UNCLEAR_BELOW && seg.segment.trim()) {
+                meta.unclear.push(seg.segment.trim());
+              }
+            }
+            for (const alt of event.results.slice(1)) {
+              const t = alt.transcript.trim();
+              if (t && t.toLowerCase() !== text.toLowerCase()) meta.alternatives.push(t);
+            }
+          }
           interimRef.current = "";
         } else {
           interimRef.current = text;
@@ -133,7 +172,17 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
       recognition.addListener("end", () => {
         setListening(false);
         const text = transcriptRef.current.trim();
-        if (text && !cancelledRef.current) onFinalRef.current(text);
+        if (text && !cancelledRef.current) {
+          const m = metaRef.current;
+          onFinalRef.current(text, {
+            heard: text,
+            confidence: m.confidences.length
+              ? m.confidences.reduce((a, b) => a + b, 0) / m.confidences.length
+              : null,
+            unclear: m.unclear.slice(0, 10),
+            alternatives: m.alternatives.slice(0, 4),
+          });
+        }
         transcriptRef.current = "";
         setTranscript("");
       }),
@@ -154,6 +203,7 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
     transcriptRef.current = "";
     committedRef.current = "";
     interimRef.current = "";
+    metaRef.current = { confidences: [], unclear: [], alternatives: [] };
     setTranscript("");
     setListening(true);
     recognition.start({
@@ -161,6 +211,7 @@ export function useVoiceInput(locale: string, onFinal: (text: string) => void): 
       interimResults: true,
       continuous: true,
       addsPunctuation: true,
+      maxAlternatives: 3,
     });
   }, [locale]);
 
