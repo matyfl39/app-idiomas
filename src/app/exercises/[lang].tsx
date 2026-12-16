@@ -25,6 +25,7 @@ import {
   type TopicId,
 } from "../../lib/exercises";
 import { isLanguageCode, LANGUAGES } from "../../lib/languages";
+import { findUnit, loadCachedLesson } from "../../lib/lessons";
 import { useProgress } from "../../lib/ProgressContext";
 import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
@@ -34,7 +35,8 @@ import { TutorError } from "../../lib/tutor";
 type Result = { correct: boolean; given: string };
 
 export default function ExercisesScreen() {
-  const params = useLocalSearchParams<{ lang: string }>();
+  const params = useLocalSearchParams<{ lang: string; lesson?: string }>();
+  const unit = findUnit(params.lesson);
   const lang = isLanguageCode(params.lang) ? params.lang : "en";
   const info = LANGUAGES[lang];
   const { settings, apiKey } = useSettings();
@@ -66,7 +68,22 @@ export default function ExercisesScreen() {
     setError(null);
     setLoading(true);
     try {
-      const generated = await generateExercises({ apiKey, model: settings.model, language: lang, level, topic });
+      let lesson: { title: string; vocabulary: string[] } | undefined;
+      if (unit) {
+        const cached = await loadCachedLesson(lang, unit.id);
+        const vocabulary = cached
+          ? cached.sections.flatMap((s) => s.items.map((i) => `${i.target} (${i.spanish})`))
+          : [unit.covers];
+        lesson = { title: unit.title, vocabulary };
+      }
+      const generated = await generateExercises({
+        apiKey,
+        model: settings.model,
+        language: lang,
+        level: unit ? "A1" : level,
+        topic,
+        lesson,
+      });
       if (generated.exercises.length === 0) throw new TutorError("No llegaron ejercicios válidos. Inténtalo de nuevo.");
       setSet(generated);
       setIndex(0);
@@ -85,21 +102,24 @@ export default function ExercisesScreen() {
     return (
       <ScrollView contentContainerStyle={styles.container}>
         <Stack.Screen options={{ title }} />
-        <Text style={styles.h1}>¿De qué tema practicamos?</Text>
+        <Text style={styles.h1}>{unit ? `${unit.emoji} ${unit.title}` : "¿De qué tema practicamos?"}</Text>
         <Text style={styles.muted}>
-          8 ejercicios mezclados: elegir, completar, ordenar, traducir y pronunciar. Nivel {level}.
+          8 ejercicios mezclados: elegir, completar, ordenar, traducir y pronunciar.{" "}
+          {unit ? "Solo con lo que aprendiste en la lección." : `Nivel ${level}.`}
         </Text>
-        <View style={styles.chips}>
-          {TOPICS.map((t) => (
-            <Pressable
-              key={t.id}
-              style={[styles.chip, topic === t.id && styles.chipOn]}
-              onPress={() => setTopic(t.id)}
-            >
-              <Text style={[styles.chipText, topic === t.id && styles.chipTextOn]}>{t.label}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {!unit && (
+          <View style={styles.chips}>
+            {TOPICS.map((t) => (
+              <Pressable
+                key={t.id}
+                style={[styles.chip, topic === t.id && styles.chipOn]}
+                onPress={() => setTopic(t.id)}
+              >
+                <Text style={[styles.chipText, topic === t.id && styles.chipTextOn]}>{t.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {error && <Text style={styles.error}>{error}</Text>}
         <Pressable style={[styles.primary, loading && styles.disabled]} disabled={loading} onPress={start}>
           {loading ? (

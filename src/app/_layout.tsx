@@ -24,6 +24,8 @@ export default function RootLayout() {
           <Stack.Screen name="scenarios/[lang]" options={{ title: "Situaciones" }} />
           <Stack.Screen name="report/[lang]" options={{ title: "Tu pronunciación" }} />
           <Stack.Screen name="progress" options={{ title: "Mi progreso" }} />
+          <Stack.Screen name="lessons/[lang]" options={{ title: "Aprender" }} />
+          <Stack.Screen name="lesson/[lang]" options={{ title: "Lección" }} />
         </Stack>
       </ProgressProvider>
     </SettingsProvider>

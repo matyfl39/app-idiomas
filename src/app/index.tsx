@@ -82,6 +82,12 @@ export default function HomeScreen() {
           </View>
           <View style={styles.actions}>
             <Pressable
+              style={({ pressed }) => [styles.action, pressed && styles.cardPressed]}
+              onPress={() => router.push({ pathname: "/lessons/[lang]", params: { lang: lang.code } })}
+            >
+              <Text style={styles.actionText}>📘 Aprender</Text>
+            </Pressable>
+            <Pressable
               style={({ pressed }) => [styles.action, styles.actionPrimary, pressed && styles.cardPressed]}
               onPress={() => router.push({ pathname: "/conversation/[lang]", params: { lang: lang.code } })}
             >
@@ -149,9 +155,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 14 },
-  actions: { flexDirection: "row", gap: 8 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   action: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: "45%",
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 4,

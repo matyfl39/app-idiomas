@@ -16,6 +16,9 @@ turno te responde en ese idioma y te corrige la frase con explicaciones en espa�
 - **Traducción**: cada respuesta del tutor tiene un botón para verla en español.
 - **Ejercicios**: rondas de 8 ejercicios por tema (opción múltiple, completar, ordenar palabras, traducir y
   pronunciar en voz alta), creados por Claude para tu nivel, con explicación de cada respuesta.
+- **Aprender desde cero**: 14 lecciones en español (saludos, sonidos, números, ser/estar, familia, comida…), cada
+  una con vocabulario para escuchar, pronunciación aproximada, mini test y ejercicios solo con lo aprendido. Claude
+  escribe cada lección la primera vez y queda guardada en el teléfono.
 - **Situaciones de la vida real**: 10 role-plays (entrevista, restaurante, aeropuerto, llamada de trabajo…) con
   objetivos; el tutor actúa su papel y te sigue corrigiendo.
 - **Informe de pronunciación**: al tocar *Terminar*, un puntaje de claridad y las palabras a practicar, estimado a

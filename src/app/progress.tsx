@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { LANGUAGE_LIST } from "../lib/languages";
 import { bestStreak, currentStreak, thisWeek, todayPoints } from "../lib/progress";
 import { useProgress } from "../lib/ProgressContext";
+import { UNITS } from "../lib/lessons";
 import { SCENARIOS } from "../lib/scenarios";
 import { useSettings } from "../lib/SettingsContext";
 import { colors } from "../lib/theme";
@@ -74,7 +75,8 @@ export default function ProgressScreen() {
         const clarity = s.clarity.slice(-5);
         const lastClarity = clarity[clarity.length - 1]?.score;
         const firstClarity = s.clarity[0]?.score;
-        const empty = s.messages + s.exercisesAnswered + s.scenariosFinished === 0;
+        const empty =
+          s.messages + s.exercisesAnswered + s.scenariosFinished + progress.lessonsDone[lang.code].length === 0;
         return (
           <View key={lang.code} style={styles.card}>
             <Text style={styles.cardTitle}>
@@ -84,6 +86,7 @@ export default function ProgressScreen() {
               <Text style={styles.small}>Todavía no practicaste este idioma.</Text>
             ) : (
               <>
+                <Line label="Lecciones completadas" value={`${progress.lessonsDone[lang.code].length} de ${UNITS.length}`} />
                 <Line label="Frases en conversación" value={`${s.messages} (${s.spokenMessages} habladas)`} />
                 <Line label="Situaciones completadas" value={String(s.scenariosFinished)} />
                 <Line
@@ -127,7 +130,7 @@ export default function ProgressScreen() {
         <Text style={styles.cardTitle}>¿Cómo sumo puntos?</Text>
         <Text style={styles.small}>
           1 por cada frase en una conversación · 1 por ejercicio respondido y 1 más si es correcto · 5 por terminar
-          una situación · 3 por ver tu informe de pronunciación.
+          una situación · 3 por ver tu informe de pronunciación · 5 por completar una lección.
         </Text>
         <Link href="/settings" asChild>
           <Pressable>

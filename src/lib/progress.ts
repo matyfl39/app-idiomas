@@ -10,6 +10,7 @@ export const POINTS = {
   exerciseCorrect: 1,
   scenarioFinished: 5,
   reportDone: 3,
+  lessonFinished: 5,
 } as const;
 
 export interface LanguageStats {
@@ -31,6 +32,8 @@ export interface ProgressData {
   days: Record<string, DayRecord>;
   stats: Record<LanguageCode, LanguageStats>;
   scenariosDone: Record<string, number>;
+  /** Finished lesson unit ids per language. */
+  lessonsDone: Record<LanguageCode, string[]>;
 }
 
 const emptyStats = (): LanguageStats => ({
@@ -46,6 +49,7 @@ export const EMPTY_PROGRESS: ProgressData = {
   days: {},
   stats: { en: emptyStats(), pt: emptyStats(), it: emptyStats() },
   scenariosDone: {},
+  lessonsDone: { en: [], pt: [], it: [] },
 };
 
 /** Local calendar date as YYYY-MM-DD (not UTC, so late-night practice counts for the right day). */
@@ -75,6 +79,7 @@ export async function loadProgress(): Promise<ProgressData> {
         it: { ...emptyStats(), ...saved.stats?.it },
       },
       scenariosDone: saved.scenariosDone ?? {},
+      lessonsDone: { en: [], pt: [], it: [], ...saved.lessonsDone },
     };
   } catch {
     return EMPTY_PROGRESS;
@@ -89,7 +94,8 @@ export type ActivityEvent =
   | { kind: "message"; spoken: boolean }
   | { kind: "exercise"; correct: boolean }
   | { kind: "scenario"; scenarioId: string }
-  | { kind: "report"; score: number };
+  | { kind: "report"; score: number }
+  | { kind: "lesson"; unitId: string };
 
 /** Returns a new progress object with the event added for today. */
 export function applyEvent(data: ProgressData, lang: LanguageCode, event: ActivityEvent): ProgressData {
@@ -97,6 +103,7 @@ export function applyEvent(data: ProgressData, lang: LanguageCode, event: Activi
   const stats = { ...data.stats[lang] };
   let points = 0;
   const scenariosDone = { ...data.scenariosDone };
+  let lessonsDone = data.lessonsDone;
 
   switch (event.kind) {
     case "message":
@@ -117,6 +124,12 @@ export function applyEvent(data: ProgressData, lang: LanguageCode, event: Activi
       scenariosDone[event.scenarioId] = (scenariosDone[event.scenarioId] ?? 0) + 1;
       points = POINTS.scenarioFinished;
       break;
+    case "lesson":
+      if (!data.lessonsDone[lang].includes(event.unitId)) {
+        lessonsDone = { ...data.lessonsDone, [lang]: [...data.lessonsDone[lang], event.unitId] };
+      }
+      points = POINTS.lessonFinished;
+      break;
     case "report":
       stats.clarity = [...stats.clarity, { date: today, score: event.score }].slice(-30);
       points = POINTS.reportDone;
@@ -134,6 +147,7 @@ export function applyEvent(data: ProgressData, lang: LanguageCode, event: Activi
     },
     stats: { ...data.stats, [lang]: stats },
     scenariosDone,
+    lessonsDone,
   };
 }
 

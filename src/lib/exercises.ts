@@ -75,6 +75,8 @@ export interface ExerciseRequest {
   language: LanguageCode;
   level: Level;
   topic: TopicId;
+  /** When practicing a lesson: its title and the words it taught, to build exercises only from them. */
+  lesson?: { title: string; vocabulary: string[] };
 }
 
 export async function generateExercises(req: ExerciseRequest): Promise<ExerciseSet> {
@@ -88,7 +90,11 @@ export async function generateExercises(req: ExerciseRequest): Promise<ExerciseS
       messages: [
         {
           role: "user",
-          content: `Create a set of 8 exercises about ${TOPIC_PROMPTS[req.topic]}. Use this order of types: multiple_choice, fill_blank, reorder, translate, speak, multiple_choice, fill_blank, translate. Give the set a short, friendly Spanish title in title_es.`,
+          content: `${
+            req.lesson
+              ? `Create a set of 8 exercises to practice the lesson "${req.lesson.title}". The student just learned it and knows almost nothing else, so use ONLY these words and phrases plus the most basic function words: ${req.lesson.vocabulary.join("; ")}. Keep every sentence very short.`
+              : `Create a set of 8 exercises about ${TOPIC_PROMPTS[req.topic]}.`
+          } Use this order of types: multiple_choice, fill_blank, reorder, translate, speak, multiple_choice, fill_blank, translate. Give the set a short, friendly Spanish title in title_es.`,
         },
       ],
       output_config: {
