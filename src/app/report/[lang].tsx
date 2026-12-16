@@ -9,6 +9,7 @@ import {
   spokenEntries,
   type PronunciationReport,
 } from "../../lib/pronunciation";
+import { useProgress } from "../../lib/ProgressContext";
 import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
 import { colors } from "../../lib/theme";
@@ -21,6 +22,7 @@ export default function ReportScreen() {
   const lang = isLanguageCode(params.lang) ? params.lang : "en";
   const info = LANGUAGES[lang];
   const { settings, apiKey } = useSettings();
+  const { record } = useProgress();
   const session = getLastSession();
   const entries = session?.language === lang ? session.entries : [];
   const spoken = spokenEntries(entries);
@@ -41,15 +43,15 @@ export default function ReportScreen() {
     setError(null);
     setLoading(true);
     try {
-      setReport(
-        await analyzePronunciation({
-          apiKey,
-          model: settings.model,
-          language: lang,
-          level: settings.levels[lang],
-          entries,
-        }),
-      );
+      const result = await analyzePronunciation({
+        apiKey,
+        model: settings.model,
+        language: lang,
+        level: settings.levels[lang],
+        entries,
+      });
+      setReport(result);
+      record(lang, { kind: "report", score: result.clarity_score });
     } catch (e) {
       setError(e instanceof TutorError ? e.message : "No se pudo crear el informe.");
     } finally {

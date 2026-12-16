@@ -29,7 +29,19 @@ export interface Settings {
   autoSpeak: boolean;
   /** Chosen text-to-speech voice per language; null picks the best one automatically. */
   voices: Record<LanguageCode, string | null>;
+  /** Points needed per day to keep the streak. */
+  dailyGoal: number;
+  /** Days per week the student wants to reach the daily goal. */
+  weeklyDays: number;
 }
+
+export const DAILY_GOALS = [
+  { value: 10, label: "Suave", description: "unos 5 minutos" },
+  { value: 20, label: "Normal", description: "unos 10 minutos" },
+  { value: 40, label: "Intenso", description: "unos 20 minutos" },
+];
+
+export const WEEKLY_DAYS = [3, 5, 7];
 
 export const SPEECH_RATES = [
   { value: 0.8, label: "Lenta" },
@@ -47,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   speechRate: 1.0,
   autoSpeak: true,
   voices: { en: null, pt: null, it: null },
+  dailyGoal: 20,
+  weeklyDays: 5,
 };
 
 export async function loadSettings(): Promise<Settings> {

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { LANGUAGE_LIST, LEVELS } from "../lib/languages";
 import { useSettings } from "../lib/SettingsContext";
-import { MODELS, SPEECH_RATES, type ModelChoice } from "../lib/settings";
+import { DAILY_GOALS, MODELS, SPEECH_RATES, WEEKLY_DAYS, type ModelChoice } from "../lib/settings";
 import { VoicePicker } from "../components/VoicePicker";
 import { colors } from "../lib/theme";
 
@@ -52,6 +52,34 @@ export default function SettingsScreen() {
             onPress={() => updateSettings({ model: choice })}
           />
         ))}
+      </Section>
+
+      <Section title="Mis metas">
+        <Text style={styles.help}>Meta diaria (para mantener la racha 🔥)</Text>
+        {DAILY_GOALS.map((g) => (
+          <Option
+            key={g.value}
+            selected={settings.dailyGoal === g.value}
+            title={`${g.label}: ${g.value} puntos`}
+            description={g.description}
+            onPress={() => updateSettings({ dailyGoal: g.value })}
+          />
+        ))}
+        <Text style={styles.help}>Días por semana que quiero practicar</Text>
+        <View style={styles.chips}>
+          {WEEKLY_DAYS.map((d) => {
+            const selected = settings.weeklyDays === d;
+            return (
+              <Pressable
+                key={d}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => updateSettings({ weeklyDays: d })}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{d} días</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Section>
 
       <Section title="Tu nivel">

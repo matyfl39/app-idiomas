@@ -16,6 +16,11 @@ turno te responde en ese idioma y te corrige la frase con explicaciones en espa�
 - **Traducción**: cada respuesta del tutor tiene un botón para verla en español.
 - **Ejercicios**: rondas de 8 ejercicios por tema (opción múltiple, completar, ordenar palabras, traducir y
   pronunciar en voz alta), creados por Claude para tu nivel, con explicación de cada respuesta.
+- **Situaciones de la vida real**: 10 role-plays (entrevista, restaurante, aeropuerto, llamada de trabajo…) con
+  objetivos; el tutor actúa su papel y te sigue corrigiendo.
+- **Informe de pronunciación**: al tocar *Terminar*, un puntaje de claridad y las palabras a practicar, estimado a
+  partir de lo que entendió el reconocimiento de voz (la app no analiza el audio).
+- **Progreso**: puntos por practicar, racha diaria 🔥, meta semanal y estadísticas por idioma.
 - **Voz natural**: cada tutor usa la mejor voz instalada en el teléfono; en Ajustes puedes escuchar y elegir otra.
 - **Dos modelos de Claude** para elegir en Ajustes:
   - *Claude Haiku 5.5* (por defecto): rápido y muy barato.

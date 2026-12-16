@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MessageBubble } from "../../components/MessageBubble";
 import { isLanguageCode, LANGUAGES } from "../../lib/languages";
+import { useProgress } from "../../lib/ProgressContext";
 import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput, type SpeechMeta } from "../../lib/speech";
 import { colors } from "../../lib/theme";
@@ -30,6 +31,7 @@ export default function ConversationScreen() {
   const scenario = findScenario(params.scenario);
   const info = LANGUAGES[lang];
   const { settings, apiKey } = useSettings();
+  const { record } = useProgress();
   const level = settings.levels[lang];
   const insets = useSafeAreaInsets();
 
@@ -123,6 +125,7 @@ export default function ConversationScreen() {
           { id: newId(), role: "tutor", text: turn.reply, translation: turn.reply_translation_es },
         ]);
         if (settings.autoSpeak) say(turn.reply);
+        record(lang, { kind: "message", spoken: mode === "voice" });
       } catch (e) {
         // Drop the unanswered message so the history stays consistent.
         setEntries((prev) => prev.filter((x) => x.id !== userEntry.id));
@@ -134,7 +137,7 @@ export default function ConversationScreen() {
         setThinking(false);
       }
     },
-    [apiKey, lang, level, say, scenario, settings.autoSpeak, settings.model, thinking],
+    [apiKey, lang, level, record, say, scenario, settings.autoSpeak, settings.model, thinking],
   );
 
   // Whether the text in the box came from the microphone, so it is corrected as speech.
@@ -171,6 +174,7 @@ export default function ConversationScreen() {
     voice.cancel();
     stopSpeaking();
     setLastSession(lang, entriesRef.current);
+    if (scenario) record(lang, { kind: "scenario", scenarioId: scenario.id });
     router.replace({ pathname: "/report/[lang]", params: { lang } });
   };
 

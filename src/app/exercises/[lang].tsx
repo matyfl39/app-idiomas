@@ -24,6 +24,7 @@ import {
   type TopicId,
 } from "../../lib/exercises";
 import { isLanguageCode, LANGUAGES } from "../../lib/languages";
+import { useProgress } from "../../lib/ProgressContext";
 import { useSettings } from "../../lib/SettingsContext";
 import { speak, stopSpeaking, useVoiceInput } from "../../lib/speech";
 import { colors } from "../../lib/theme";
@@ -36,6 +37,7 @@ export default function ExercisesScreen() {
   const lang = isLanguageCode(params.lang) ? params.lang : "en";
   const info = LANGUAGES[lang];
   const { settings, apiKey } = useSettings();
+  const { record } = useProgress();
   const level = settings.levels[lang];
   const insets = useSafeAreaInsets();
 
@@ -163,6 +165,7 @@ export default function ExercisesScreen() {
         bottomInset={insets.bottom}
         onDone={(result) => {
           setResults((prev) => [...prev, result]);
+          record(lang, { kind: "exercise", correct: result.correct });
           setIndex((i) => i + 1);
         }}
       />

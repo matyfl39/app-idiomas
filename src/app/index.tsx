@@ -1,6 +1,8 @@
 import { Link, router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { LANGUAGE_LIST, levelLabel } from "../lib/languages";
+import { currentStreak, thisWeek, todayPoints } from "../lib/progress";
+import { useProgress } from "../lib/ProgressContext";
 import { useSettings } from "../lib/SettingsContext";
 import { MODELS } from "../lib/settings";
 import { voiceInputSupported } from "../lib/speech";
@@ -8,11 +10,38 @@ import { colors } from "../lib/theme";
 
 export default function HomeScreen() {
   const { ready, settings, apiKey } = useSettings();
+  const { progress } = useProgress();
+  const streak = currentStreak(progress, settings.dailyGoal);
+  const today = todayPoints(progress);
+  const weekDone = thisWeek(progress, settings.dailyGoal).filter((d) => d.met).length;
 
   if (!ready) return null;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <Link href="/progress" asChild>
+        <Pressable style={styles.progress}>
+          <View style={styles.progressTop}>
+            <Text style={styles.streak}>🔥 {streak}</Text>
+            <View style={styles.flex}>
+              <Text style={styles.progressText}>
+                {today >= settings.dailyGoal
+                  ? "¡Meta de hoy cumplida!"
+                  : `Hoy: ${today} de ${settings.dailyGoal} puntos`}
+              </Text>
+              <View style={styles.bar}>
+                <View
+                  style={[styles.barFill, { width: `${Math.min(100, (today / settings.dailyGoal) * 100)}%` }]}
+                />
+              </View>
+            </View>
+          </View>
+          <Text style={styles.progressMeta}>
+            Semana: {Math.min(weekDone, settings.weeklyDays)}/{settings.weeklyDays} días · Ver mi progreso ›
+          </Text>
+        </Pressable>
+      </Link>
+
       <Text style={styles.title}>¿Qué idioma practicamos hoy?</Text>
       <Text style={styles.subtitle}>
         Conversa por voz con tu tutor o haz ejercicios. Te corrige y te explica en español.
@@ -85,6 +114,21 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 12 },
+  flex: { flex: 1 },
+  progress: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  progressTop: { flexDirection: "row", alignItems: "center", gap: 14 },
+  streak: { fontSize: 26, fontWeight: "800", color: colors.text },
+  progressText: { color: colors.text, fontWeight: "600", marginBottom: 6 },
+  bar: { height: 8, borderRadius: 4, backgroundColor: colors.border },
+  barFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  progressMeta: { color: colors.primary, fontSize: 13, fontWeight: "600" },
   title: { fontSize: 26, fontWeight: "700", color: colors.text },
   subtitle: { fontSize: 15, color: colors.muted, marginBottom: 8 },
   notice: {
